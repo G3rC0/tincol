@@ -125,7 +125,8 @@ jobs:
             -e 's/^SMTP_PASSWORD=.*/SMTP_PASSWORD=ci-placeholder/' \
             -e 's/^SMTP_FROM=.*/SMTP_FROM=ci@example.com/' .env
           docker compose -p tincol-ci config --quiet
-          bash -n scripts/preparar-entorno.sh scripts/crear-admin.sh
+          bash -n scripts/preparar-entorno.sh
+          bash -n scripts/crear-admin.sh
           bash -n database/init/05_credenciales.sh
       - name: Construir imagenes e iniciar servicios
         run: |
@@ -134,9 +135,11 @@ jobs:
       - name: Verificar frontend, API y Swagger
         run: |
           for ruta in / /api/health /api/docs /api/docs-json; do
-            curl --fail --silent --show-error --max-time 15 \
-              -o /dev/null -w "HTTP %{http_code} $ruta\n" \
-              "http://127.0.0.1:8080$ruta"
+            codigo="$(curl --fail --silent --show-error --max-time 15 \
+              -o /dev/null -w "%{http_code}" \
+              "http://127.0.0.1:8080$ruta")"
+            echo "HTTP $codigo $ruta"
+            test "$codigo" = 200
           done
       - name: Comprobar estructura y ausencia de datos privados
         run: |
