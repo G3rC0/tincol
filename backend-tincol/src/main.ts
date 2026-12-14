@@ -8,6 +8,8 @@ import { isIP } from 'node:net';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  app.set('x-powered-by', false);
+
   const proxyIp = process.env.TRUSTED_PROXY_IP;
 
   if (proxyIp && !isIP(proxyIp)) {
