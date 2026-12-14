@@ -1,0 +1,188 @@
+name: tincol-unificado
+
+services:
+  db:
+    build:
+      context: ./database
+      dockerfile: Dockerfile
+
+    image: tincol-unificado-postgres:18.6
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: tincol_db
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}"
+      DB_API_PASSWORD: "${DB_API_PASSWORD:?}"
+      DB_AUTH_PASSWORD: "${DB_AUTH_PASSWORD:?}"
+      DB_WORKER_PASSWORD: "${DB_WORKER_PASSWORD:?}"
+      DB_WORKER_APP_PASSWORD: "${DB_WORKER_APP_PASSWORD:?}"
+      TZ: America/La_Paz
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+    networks:
+      - internal
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U postgres -d tincol_db
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend-tincol
+      dockerfile: Dockerfile
+
+    image: tincol-unificado-backend:1.0.0
+    restart: unless-stopped
+    init: true
+
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: tincol_db
+      DB_API_USER: tincol_api_user
+      DB_API_PASSWORD: "${DB_API_PASSWORD:?}"
+      DB_AUTH_USER: tincol_auth_user
+      DB_AUTH_PASSWORD: "${DB_AUTH_PASSWORD:?}"
+
+      JWT_SECRET: "${JWT_SECRET:?}"
+      TOKEN_ENCRYPTION_KEY: "${TOKEN_ENCRYPTION_KEY:?}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:?}"
+
+      FRONTEND_URL: "${FRONTEND_URL:?}"
+      ARCHIVOS_DIR: /app/storage
+
+      NOTIFICACIONES_WORKER_ENABLED: "false"
+      TRUSTED_PROXY_IP: "${PROXY_FRONTEND_IP:-172.30.58.10}"
+
+      SWAGGER_ENABLED: "${SWAGGER_ENABLED:-false}"
+      SWAGGER_SERVER_URL: /api
+
+      TZ: America/La_Paz
+
+    volumes:
+      - storage_data:/app/storage
+
+    networks:
+      internal: {}
+      proxy:
+        ipv4_address: "${PROXY_BACKEND_IP:-172.30.58.20}"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    image: tincol-unificado-backend:1.0.0
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+
+    command:
+      - node
+      - dist/notificaciones/worker/notificaciones.worker.js
+
+    environment:
+      NODE_ENV: production
+
+      DATABASE_WORKER_URL: "postgresql://tincol_worker_app:${DB_WORKER_APP_PASSWORD:?}@db:5432/tincol_db"
+
+      TOKEN_ENCRYPTION_KEY: "${TOKEN_ENCRYPTION_KEY:?}"
+      FRONTEND_URL: "${FRONTEND_URL:?}"
+
+      NOTIFICACIONES_WORKER_ENABLED: "true"
+      NOTIFICACIONES_SEGURIDAD_ENABLED: "true"
+      NOTIFICACIONES_SOLO_SEGURIDAD: "${NOTIFICACIONES_SOLO_SEGURIDAD:-true}"
+
+      SMTP_HOST: "${SMTP_HOST:?}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:?}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:?}"
+      SMTP_FROM: "${SMTP_FROM:?}"
+
+      TZ: America/La_Paz
+
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+    networks:
+      - internal
+
+    stop_grace_period: 60s
+
+  frontend:
+    build:
+      context: ./front-tincol
+      dockerfile: Dockerfile
+
+      args:
+        VITE_API_URL: /api
+        VITE_APP_NAME: Tincol
+        VITE_USE_MOCK: "false"
+        VITE_TURNSTILE_SITE_KEY: "${VITE_TURNSTILE_SITE_KEY:?}"
+
+    image: tincol-unificado-frontend:1.0.0
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+
+    environment:
+      TZ: America/La_Paz
+
+    networks:
+      proxy:
+        ipv4_address: "${PROXY_FRONTEND_IP:-172.30.58.10}"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null http://127.0.0.1/api/health"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  postgres_data:
+  storage_data:
+
+networks:
+  internal:
+    driver: bridge
+
+  proxy:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: "${PROXY_SUBNET:-172.30.58.0/24}"

@@ -1,0 +1,82 @@
+/* src/styles/tokens.css — Solo variables. Única fuente de verdad del diseño. */
+:root {
+  /* Marca */
+  --primary:   #FFDE59;   /* Miel */
+  --secondary: #FF6B6B;   /* Coral */
+  --green:     #4ADE80;
+  --purple:    #C084FC;
+  --blue:      #38BDF8;
+
+  /* Superficies y texto */
+  --bg:               #FFFDF7;
+  --surface:          #FFFFFF;
+  --surface-alt:      #F4EFE6;
+  --text-main:        #121212;
+  --text-muted:       #555555;
+  --text-placeholder: #767676;
+  --on-dark:          #CCCCCC;  /* texto sobre fondo negro (footer) */
+  --on-dark-muted:    #A3A3A3;
+
+  /* Estados (error / éxito / aviso) */
+  --danger-bg:    #FFE5E5;
+  --danger-text:  #BB0000;
+  --success-bg:   #E5FFE9;
+  --success-text: #0A5C1B;
+  --warning-bg:   #FFFBEB;
+
+  /* Bordes y sombras Neo-Brutalism */
+  --border-color: #121212;
+  --border-w:     3px;
+  --border-w-sm:  2px;
+  --shadow-xs:    2px 2px 0 var(--border-color);
+  --shadow-sm:    3px 3px 0 var(--border-color);
+  --shadow-md:    5px 5px 0 var(--border-color);
+  --shadow-lg:    8px 8px 0 var(--border-color);
+  --dot-color:    rgba(18, 18, 18, 0.12);  /* puntitos del fondo */
+  --focus-ring:   var(--blue);
+
+  /* Radios */
+  --radius-sm:   8px;
+  --radius-md:   14px;
+  --radius-lg:   20px;
+  --radius-pill: 9999px;
+
+  /* Tipografía */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body:    'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+
+  --fs-xs:   0.78rem;
+  --fs-sm:   0.875rem;
+  --fs-base: 1rem;
+  --fs-md:   1.125rem;
+  --fs-lg:   1.25rem;
+  --fs-xl:   1.5rem;
+  --fs-2xl:  clamp(1.75rem, 1.2rem + 2.5vw, 2.25rem);
+  --fs-hero: clamp(2.6rem, 10vw, 6rem);
+
+  /* Espaciado (escala de 4/8) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* Layout */
+  --nav-h:     72px;
+  --container: 1200px;
+
+  /* Capas (z-index) */
+  --z-bar:   50;
+  --z-menu:  99;
+  --z-nav:   100;
+  --z-modal: 200;
+  --z-toast: 300;
+
+  /* Transiciones */
+  --t-fast: 0.1s ease;
+  --t-base: 0.15s ease;
+}

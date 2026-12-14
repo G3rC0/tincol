@@ -1,0 +1,13 @@
+backups/
+
+# Seguridad Tincol
+**/*.bak
+**/*.backup
+**/*.dump
+**/*.zip
+**/*.tar
+**/*.tar.gz
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

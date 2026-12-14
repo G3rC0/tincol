@@ -1,0 +1,59 @@
+# Dependencias
+node_modules/
+
+# Compilaciones
+dist/
+build/
+coverage/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Respaldos
+*.bak
+*.backup
+*.dump
+*.sql.gz
+*.old
+*.orig
+*.swp
+*~
+
+# Archivos comprimidos
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.sha256
+
+# Certificados y claves privadas
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Registros
+*.log
+logs/
+
+# Datos persistentes
+/backend-tincol/storage/
+/database/backups/
+/migracion-tincol/
+
+# Exportaciones locales de PostgreSQL
+/tincol-estructura-actual.sql
+
+# Editores y sistema operativo
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,28 @@
+title = "Tincol - Auditoria de secretos"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Sentencia SQL parametrizada"
+condition = "AND"
+regexTarget = "line"
+paths = ["(?:^|/)database/migrations/055_recuperacion_password\\.sql$"]
+regexes = ["^[[:space:]]*'UPDATE usuario SET password_hash=p_nuevo_password_hash,fecha_actualizacion=ahora WHERE id=u\\.id;';[[:space:]]*$"]
+
+[[rules.allowlists]]
+description = "Codigo de estado TOKEN_SUSTITUIDO"
+condition = "AND"
+regexTarget = "line"
+paths = ["(?:^|/)database/schema/tincol-schema\\.sql$"]
+regexes = ["^[[:space:]]*UPDATE notificacion n SET estado='cancelada',contenido_secreto_cifrado=NULL,ultimo_error='TOKEN_SUSTITUIDO',fecha_actualizacion=ahora WHERE usuario_id=u\\.id AND n\\.estado='pendiente' AND n\\.tipo=p_tipo AND EXISTS\\(SELECT 1 FROM token_usuario x WHERE x\\.id=n\\.token_usuario_id AND x\\.fecha_revocacion IS NOT NULL\\);[[:space:]]*$"]
+
+[[rules.allowlists]]
+description = "Codigo de estado FALLO_NO_ACEPTADO"
+condition = "AND"
+regexTarget = "line"
+paths = ["(?:^|/)database/schema/tincol-schema\\.sql$"]
+regexes = ["^[[:space:]]*UPDATE notificacion SET estado=nuevo,fecha_disponible=disp,bloqueo_id=NULL,fecha_bloqueo=NULL,ultimo_error=CASE WHEN nuevo='fallida' AND error_final IS NULL THEN 'FALLO_NO_ACEPTADO' ELSE left\\(error_final,2000\\) END,proveedor_mensaje_id=coalesce\\(p_proveedor_id,proveedor_mensaje_id\\),fecha_envio=CASE WHEN nuevo='enviada' THEN ahora END,contenido_secreto_cifrado=CASE WHEN nuevo='pendiente' THEN contenido_secreto_cifrado END,fecha_actualizacion=ahora WHERE id=n\\.id; RETURN true;[[:space:]]*$"]

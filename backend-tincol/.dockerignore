@@ -1,0 +1,26 @@
+
+node_modules/
+dist/
+coverage/
+.git/
+.env
+.env.*
+storage/
+*.zip
+*.tar.gz
+*.dump
+*.log
+
+.env.worker
+
+# Seguridad Tincol
+**/*.bak
+**/*.backup
+**/*.dump
+**/*.zip
+**/*.tar
+**/*.tar.gz
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
