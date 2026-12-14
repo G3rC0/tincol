@@ -1,0 +1,166 @@
+name: Validacion de Tincol
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tincol-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend - lint, tipos, pruebas y build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend-tincol
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend-tincol/package-lock.json
+      - run: npm ci
+      - run: npx --no-install eslint "src/**/*.ts"
+      - run: npx --no-install tsc --noEmit --strictPropertyInitialization
+      - run: npm test -- --runInBand
+      - run: npm run build
+
+  frontend:
+    name: Frontend - build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: front-tincol
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: front-tincol/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_API_URL: /api
+          VITE_APP_NAME: Tincol
+          VITE_USE_MOCK: 'false'
+          VITE_TURNSTILE_SITE_KEY: ci-placeholder
+
+  dependencias:
+    name: Auditoria npm (${{ matrix.proyecto }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        proyecto: [backend-tincol, front-tincol]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Auditar dependencias de produccion
+        working-directory: ${{ matrix.proyecto }}
+        run: npm audit --omit=dev --audit-level=high
+
+  secretos:
+    name: Auditoria Gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Examinar historial Git con reglas del proyecto
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/repo \
+            --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            --workdir /repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb \
+            git . --config .gitleaks.toml --log-opts="--all" --redact=100 --no-banner
+
+  docker:
+    name: Docker - instalacion limpia y humo HTTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Generar configuracion efimera
+        shell: bash
+        run: |
+          ./scripts/preparar-entorno.sh
+          # Valores no secretos: no se ejecuta CAPTCHA ni SMTP en esta prueba.
+          sed -i \
+            -e 's/^SWAGGER_ENABLED=.*/SWAGGER_ENABLED=true/' \
+            -e 's/^VITE_TURNSTILE_SITE_KEY=.*/VITE_TURNSTILE_SITE_KEY=ci-placeholder/' \
+            -e 's/^TURNSTILE_SECRET_KEY=.*/TURNSTILE_SECRET_KEY=ci-placeholder/' \
+            -e 's/^SMTP_HOST=.*/SMTP_HOST=localhost/' \
+            -e 's/^SMTP_USER=.*/SMTP_USER=ci-placeholder/' \
+            -e 's/^SMTP_PASSWORD=.*/SMTP_PASSWORD=ci-placeholder/' \
+            -e 's/^SMTP_FROM=.*/SMTP_FROM=ci@example.com/' .env
+          docker compose -p tincol-ci config --quiet
+          bash -n scripts/preparar-entorno.sh
+          bash -n scripts/crear-admin.sh
+          bash -n database/init/05_credenciales.sh
+      - name: Construir imagenes e iniciar servicios
+        run: |
+          docker compose -p tincol-ci build db backend frontend
+          docker compose -p tincol-ci up -d --wait --wait-timeout 180 db backend frontend
+      - name: Verificar frontend, API y Swagger
+        run: |
+          for ruta in / /api/health /api/docs /api/docs-json; do
+            codigo="$(curl --fail --silent --show-error --max-time 15 \
+              -o /dev/null -w "%{http_code}" \
+              "http://127.0.0.1:8080$ruta")"
+            echo "HTTP $codigo $ruta"
+            test "$codigo" = 200
+          done
+      - name: Comprobar estructura y ausencia de datos privados
+        run: |
+          resultado="$(docker compose -p tincol-ci exec -T -u postgres db \
+            psql -X -v ON_ERROR_STOP=1 -U postgres -d tincol_db -Atc \
+            "SELECT
+            (SELECT count(*) FROM pg_tables WHERE schemaname='tincol') || ',' ||
+            (SELECT count(*) FROM pg_proc WHERE pronamespace='tincol'::regnamespace) || ',' ||
+            (SELECT count(*) FROM pg_roles WHERE rolname LIKE 'tincol%') || ',' ||
+            (SELECT count(*) FROM tincol.categoria) || ',' ||
+            (SELECT count(*) FROM tincol.talla) || ',' ||
+            (SELECT count(*) FROM tincol.usuario) || ',' ||
+            (SELECT count(*) FROM tincol.producto) || ',' ||
+            (SELECT count(*) FROM tincol.pedido);")"
+          echo "Tablas, funciones, roles, categorias, tallas, usuarios, productos, pedidos: $resultado"
+          test "$resultado" = "27,96,10,4,7,0,0,0"
+      - name: Limpiar recursos del runner
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose -p tincol-ci ps
+            docker compose -p tincol-ci down -v --remove-orphans
+            rm -f .env
+          fi
