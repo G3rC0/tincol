@@ -141,6 +141,21 @@ jobs:
             echo "HTTP $codigo $ruta"
             test "$codigo" = 200
           done
+      - name: Verificar cabeceras HTTP
+        run: |
+          cabeceras="$(mktemp)"
+          trap 'rm -f "$cabeceras"' EXIT
+          for ruta in / /index.html /api/health /assets/no-existe.js; do
+            curl --silent --show-error --max-time 15 -D "$cabeceras" -o /dev/null "http://127.0.0.1:8080$ruta"
+            grep -qi '^X-Content-Type-Options: nosniff' "$cabeceras"
+            grep -qi '^X-Frame-Options: DENY' "$cabeceras"
+            grep -qi '^Referrer-Policy: strict-origin-when-cross-origin' "$cabeceras"
+            if grep -qi '^X-Powered-By:' "$cabeceras"; then
+              echo "ERROR: Cabecera X-Powered-By expuesta"
+              exit 1
+            fi
+            echo "OK: Cabeceras de $ruta"
+          done
       - name: Comprobar estructura y ausencia de datos privados
         run: |
           resultado="$(docker compose -p tincol-ci exec -T -u postgres db \
