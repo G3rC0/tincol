@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  namespace: tincol
+spec:
+  type: ClusterIP
+  selector:
+    app: mailpit
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: 1025
+    - name: http
+      port: 8025
+      targetPort: 8025
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  namespace: tincol
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: mailpit
+
+  template:
+    metadata:
+      labels:
+        app: mailpit
+    spec:
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:latest
+          imagePullPolicy: Never
+
+          args:
+            - --smtp-tls-cert=/certs/tls.crt
+            - --smtp-tls-key=/certs/tls.key
+            - --smtp-require-starttls
+            - --smtp-auth-file=/auth/smtp-auth
+            - --disable-version-check
+
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 50m
+            limits:
+              memory: 128Mi
+              cpu: 250m
+
+          readinessProbe:
+            tcpSocket:
+              port: smtp
+            periodSeconds: 5
+
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 15
+
+          volumeMounts:
+            - name: certificados
+              mountPath: /certs
+              readOnly: true
+
+            - name: autenticacion
+              mountPath: /auth
+              readOnly: true
+
+      volumes:
+        - name: certificados
+          secret:
+            secretName: tincol-mailpit-tls
+
+        - name: autenticacion
+          secret:
+            secretName: tincol-smtp-secret
+            items:
+              - key: smtp-auth
+                path: smtp-auth
