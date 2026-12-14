@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: tincol
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: worker
+
+  template:
+    metadata:
+      labels:
+        app: worker
+
+    spec:
+      terminationGracePeriodSeconds: 60
+
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+
+      containers:
+        - name: worker
+          image: tincol-k8s-backend:1.0.1
+          imagePullPolicy: Never
+
+          command:
+            - node
+            - dist/notificaciones/worker/notificaciones.worker.js
+
+          env:
+            - name: NODE_ENV
+              value: production
+
+            - name: DB_WORKER_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tincol-postgres-secret
+                  key: DB_WORKER_APP_PASSWORD
+
+            - name: DATABASE_WORKER_URL
+              value: "postgresql://tincol_worker_app:$(DB_WORKER_APP_PASSWORD)@db:5432/tincol_db"
+
+            - name: TOKEN_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tincol-backend-secret
+                  key: TOKEN_ENCRYPTION_KEY
+
+            - name: FRONTEND_URL
+              value: "http://127.0.0.1:8084"
+
+            - name: NOTIFICACIONES_WORKER_ENABLED
+              value: "true"
+
+            - name: NOTIFICACIONES_SEGURIDAD_ENABLED
+              value: "true"
+
+            - name: NOTIFICACIONES_SOLO_SEGURIDAD
+              value: "true"
+
+            - name: SMTP_HOST
+              value: mailpit
+
+            - name: SMTP_PORT
+              value: "1025"
+
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: tincol-smtp-secret
+                  key: SMTP_USER
+
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tincol-smtp-secret
+                  key: SMTP_PASSWORD
+
+            - name: SMTP_FROM
+              value: "Tincol <notificaciones@tincol.local>"
+
+            - name: NODE_EXTRA_CA_CERTS
+              value: /certs/ca.crt
+
+            - name: TZ
+              value: America/La_Paz
+
+          resources:
+            requests:
+              memory: 128Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+              cpu: 500m
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          volumeMounts:
+            - name: autoridad-certificadora
+              mountPath: /certs
+              readOnly: true
+
+      volumes:
+        - name: autoridad-certificadora
+          configMap:
+            name: tincol-smtp-ca
