@@ -145,4 +145,4 @@ gitleaks git . --redact=100 --no-banner
 
 Gerson Mamani Colmena.
 
-Version: 1.0.0.
+Version: 1.0.1.

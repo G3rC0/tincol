@@ -15,3 +15,9 @@ COPY init/03_datos_iniciales.sql /docker-entrypoint-initdb.d/03_datos_iniciales.
 COPY init/04_permisos.sql /docker-entrypoint-initdb.d/04_permisos.sql
 
 COPY init/05_credenciales.sh /docker-entrypoint-initdb.d/05_credenciales.sh
+
+# Permisos reproducibles independientemente del umask del host
+RUN chmod 755 /opt/tincol /opt/tincol/schema /docker-entrypoint-initdb.d \
+    && chmod 644 /opt/tincol/schema/tincol-schema.sql \
+    && chmod 644 /docker-entrypoint-initdb.d/*.sql \
+    && chmod 755 /docker-entrypoint-initdb.d/05_credenciales.sh

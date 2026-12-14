@@ -39,7 +39,7 @@ services:
       context: ./backend-tincol
       dockerfile: Dockerfile
 
-    image: tincol-unificado-backend:1.0.0
+    image: tincol-unificado-backend:1.0.1
     restart: unless-stopped
     init: true
 
@@ -95,7 +95,7 @@ services:
       start_period: 20s
 
   worker:
-    image: tincol-unificado-backend:1.0.0
+    image: tincol-unificado-backend:1.0.1
     pull_policy: never
     restart: unless-stopped
     init: true
@@ -146,7 +146,7 @@ services:
         VITE_USE_MOCK: "false"
         VITE_TURNSTILE_SITE_KEY: "${VITE_TURNSTILE_SITE_KEY:?}"
 
-    image: tincol-unificado-frontend:1.0.0
+    image: tincol-unificado-frontend:1.0.1
     restart: unless-stopped
 
     ports:
